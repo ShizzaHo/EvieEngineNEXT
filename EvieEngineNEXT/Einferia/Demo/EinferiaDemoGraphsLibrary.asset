@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86e0ede37193ae046981b7260aba39ef, type: 3}
+  m_Name: EinferiaDemoGraphsLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::EvieEngineNEXT.Einferia.EinferiaGraphsLibrary
+  Graphs:
+  - RuntimeGraph: {fileID: 3965311268370046156, guid: 14cefb9f2acd27d40a2aa395e4f026c5, type: 3}
+    RuntimeGraphName: Demo1
+  - RuntimeGraph: {fileID: 3965311268370046156, guid: 0861af32e8503584a8eaa3583b71d0b6, type: 3}
+    RuntimeGraphName: Demo2
+  - RuntimeGraph: {fileID: 3965311268370046156, guid: 3fa401250a6d35243a371d771e9da8a0, type: 3}
+    RuntimeGraphName: Demo3

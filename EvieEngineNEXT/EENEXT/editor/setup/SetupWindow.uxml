@@ -1,0 +1,13 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <Style src="project://database/Assets/EvieEngineNEXT/EENEXT/editor/setup/SetupWindow.uss?fileID=7433441132597879392&amp;guid=459bae76ff664394e97b97ff1d4cf0c7&amp;type=3#SetupWindow"/>
+    <ui:VisualElement style="flex-grow: 1; justify-content: flex-start; align-items: center;">
+        <ui:Image source="project://database/Assets/EvieEngineNEXT/Assets/EENEXT_LOGO.png?fileID=2800000&amp;guid=ba6696f20518497449d44417be18fbd7&amp;type=3#EENEXT_LOGO" scale-mode="StretchToFill" style="height: 93px; width: 217px;"/>
+        <ui:Label text="Центр установки Evie Engine NEXT" style="-unity-font-style: bold; font-size: 23px; color: rgb(255, 255, 255); margin-top: 26px;"/>
+        <ui:Button text="Создать базовую структуру проекта Evie Engine NEXT" name="CreateStructure" style="margin-top: 6px;"/>
+        <ui:Button text="Рекомендуемый набор сторонних плагинов для удобной разработки" style="margin-top: 6px;"/>
+        <ui:Label text="Добавляемые модули EvieEngine NEXT" style="color: rgb(255, 255, 255); margin-top: 15px;"/>
+        <ui:Button text="Менеджеры" style="margin-top: 6px;"/>
+        <ui:Button text="Контроллеры" style="margin-top: 6px;"/>
+        <ui:Button text="Игровые механики" style="margin-top: 6px;"/>
+    </ui:VisualElement>
+</ui:UXML>

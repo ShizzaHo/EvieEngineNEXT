@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: edb1d18db74d1e7479d08fff160a9b18, type: 3}
+  m_Name: DemoGameItemLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::EvieEngineNEXT.GameSystems.ItemsCore.GameItemsLib
+  items:
+  - {fileID: 11400000, guid: 92fda148b4c210649ad986fd67377bb2, type: 2}
+  - {fileID: 11400000, guid: 164c89d4ac8a5794d81a0e5989e0ae4e, type: 2}
+  - {fileID: 11400000, guid: cbefa641f26e91740b3233e31cef30e9, type: 2}
+  - {fileID: 11400000, guid: 65220f93de0c82c4c864fc1f1d330ea7, type: 2}
+  itemTagForSearch: default
