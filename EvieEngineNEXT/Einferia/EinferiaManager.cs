@@ -162,58 +162,60 @@ namespace EvieEngineNEXT.Einferia
             }
         }
 
+        private const int MaxAutomaticSteps = 256;
+        private int navigationVersion;
+
         private void ShowNode(string nodeID)
         {
-            if (!_nodeLookup.TryGetValue(
-                    nodeID,
-                    out _currentNode))
+            int version = ++navigationVersion;
+            StopTypingCoroutine();
+            _isTyping = false;
+
+            for (int step = 0; step <= MaxAutomaticSteps; step++)
             {
-                EndDialogue();
-                return;
-            }
-            
-            if (!string.IsNullOrEmpty(_currentNode.ExternalFunction))
-            {
-                InvokeExternalFunction(_currentNode.ExternalFunction);
-        
-                if (!string.IsNullOrEmpty(_currentNode.NextNodeID))
-                    ShowNode(_currentNode.NextNodeID);
-                else
+                if (string.IsNullOrEmpty(nodeID) || !_nodeLookup.TryGetValue(nodeID, out var node))
+                {
                     EndDialogue();
-            
-                return;
-            }
-            
-            if (!string.IsNullOrEmpty(_currentNode.ConditionFunction))
-            {
-                bool result = InvokeCondition(
-                    _currentNode.ConditionFunction,
-                    _currentNode.ConditionDefault
-                );
+                    return;
+                }
+                _currentNode = node;
+                bool external = !string.IsNullOrEmpty(node.ExternalFunction);
+                if (!external && string.IsNullOrEmpty(node.ConditionFunction))
+                {
+                    SetupDialogueUI();
+                    SetupSpeakerName();
+                    SetupDialogueText();
+                    SetupAvatar();
+                    return;
+                }
 
-                string nextID = result ? _currentNode.TrueNodeID : _currentNode.FalseNodeID;
-
-                if (!string.IsNullOrEmpty(nextID))
-                    ShowNode(nextID);
+                if (step == MaxAutomaticSteps) break;
+                if (external)
+                {
+                    InvokeExternalFunction(node.ExternalFunction);
+                    nodeID = node.NextNodeID;
+                }
                 else
-                    EndDialogue();
-
-                return;
+                {
+                    bool result = InvokeCondition(node.ConditionFunction, node.ConditionDefault);
+                    nodeID = result ? node.TrueNodeID : node.FalseNodeID;
+                }
+                // A callback may have started a different dialogue.
+                if (version != navigationVersion) return;
             }
 
-            SetupDialogueUI();
-            SetupSpeakerName();
-            SetupDialogueText();
-            SetupAvatar();
-            //CreateAnswers();
+            Debug.LogError($"Einferia: automatic transition limit reached at {nodeID}.");
+            EndDialogue();
         }
 
         private void EndDialogue()
         {
-            DialoguePanel.SetActive(false);
-
+            navigationVersion++;
+            StopTypingCoroutine();
             _currentNode = null;
             _isTyping = false;
+            if (AnswerPanel) AnswerPanel.SetActive(false);
+            if (DialoguePanel) DialoguePanel.SetActive(false);
         }
 
         #endregion

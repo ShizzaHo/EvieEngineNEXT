@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6235b5954c8423b40a8a8c3855b8bb35, type: 3}
+  m_Name: vector
+  m_EditorClassIdentifier: Assembly-CSharp::EvieShooterCore.ShooterItem
+  itemTag: WeaponSpec
+  id: vector
+  name: "VX-30  /  Карабин"
+  description: ""
+  rarity: 0
+  price: 450
+  allowSell: 1
+  allowDrop: 1
+  icon: {fileID: 21300000, guid: 6f39d8e75c786314cb798c4e6b0b0d65, type: 3}
+  weight: 3.9
+  stackLimit: 1
+  features:
+  - rid: 100000000000000001
+  references:
+    version: 2
+    RefIds:
+    - rid: 100000000000000001
+      type: {class: WeaponSpec, ns: EvieShooterCore, asm: Assembly-CSharp}
+      data:
+        ammoId: round
+        magazine: 30
+        pellets: 1
+        automatic: 1
+        interval: 0.1
+        reloadSeconds: 1.55
+        range: 110
+        damage: {x: 18, y: 22}
+        spread: 0.6
+        recoil: 0.62
+        staminaCost: 0.65
+        aimFov: 47

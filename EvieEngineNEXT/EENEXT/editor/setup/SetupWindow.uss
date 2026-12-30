@@ -1,5 +1,28 @@
-.custom-label {
-    font-size: 20px;
+.setup {
+    align-items: center;
+    padding: 16px;
+}
+.logo {
+    width: 168px;
+    height: 72px;
+}
+.title {
+    font-size: 18px;
     -unity-font-style: bold;
-    color: rgb(68, 138, 255);
+    margin-top: 8px;
+}
+.path {
+    margin-top: 16px;
+    -unity-font-style: bold;
+}
+.folders, .status {
+    white-space: normal;
+    -unity-text-align: middle-center;
+    margin-top: 6px;
+}
+#CreateStructure {
+    margin-top: 16px;
+    height: 30px;
+    padding-left: 16px;
+    padding-right: 16px;
 }

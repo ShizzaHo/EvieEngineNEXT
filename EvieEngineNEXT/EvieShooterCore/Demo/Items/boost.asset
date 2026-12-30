@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6235b5954c8423b40a8a8c3855b8bb35, type: 3}
+  m_Name: boost
+  m_EditorClassIdentifier: Assembly-CSharp::EvieShooterCore.ShooterItem
+  itemTag: Consumable
+  id: boost
+  name: "Стимулятор  /  30 с"
+  description: ""
+  rarity: 0
+  price: 55
+  allowSell: 1
+  allowDrop: 1
+  icon: {fileID: 21300000, guid: 9d707b6b4f6c7df42942b6c325192308, type: 3}
+  weight: 0.15
+  stackLimit: 5
+  features:
+  - rid: 100000000000000001
+  references:
+    version: 2
+    RefIds:
+    - rid: 100000000000000001
+      type: {class: Consumable, ns: EvieShooterCore, asm: Assembly-CSharp}
+      data:
+        healing: 0
+        stamina: 60
+        duration: 30
+        modifiers:
+        - stat: StaminaRegeneration
+          flat: 12
+          percent: 0
+        - stat: WalkSpeed
+          flat: 0
+          percent: 15

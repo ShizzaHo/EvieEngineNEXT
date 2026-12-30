@@ -1,4 +1,3 @@
-using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -7,66 +6,50 @@ namespace EvieEngineNEXT.Editor
 {
     public class SetupWindow : EditorWindow
     {
+        private const string RootFolder = "Assets/_ProjectResources";
+        private static readonly string[] Folders = { "Models", "Other", "Resources", "Scenes", "Textures", "UI" };
+
         [SerializeField] private VisualTreeAsset m_VisualTreeAsset = default;
 
         [MenuItem("Evie Engine NEXT/Другое/Окно установки")]
         public static void ShowExample()
         {
-            SetupWindow wnd = GetWindow<SetupWindow>();
-            wnd.titleContent = new GUIContent("SetupWindow");
+            var window = GetWindow<SetupWindow>();
+            window.titleContent = new GUIContent("Evie Engine NEXT");
+            window.minSize = new Vector2(360, 310);
         }
 
         public void CreateGUI()
         {
-            // Each editor window contains a root VisualElement object
-            VisualElement root = rootVisualElement;
+            var root = rootVisualElement;
+            m_VisualTreeAsset.CloneTree(root);
+            root.Q<Label>("Folders").text = string.Join(" · ", Folders);
+            var status = root.Q<Label>("Status");
+            root.Q<Button>("CreateStructure").clicked += () =>
+            {
+                if (!EnsureFolder("Assets", "_ProjectResources"))
+                {
+                    status.text = $"Не удалось создать {RootFolder}";
+                    return;
+                }
 
-            // Instantiate UXML
-            VisualElement labelFromUXML = m_VisualTreeAsset.Instantiate();
-            root.Add(labelFromUXML);
+                foreach (var folder in Folders)
+                {
+                    if (EnsureFolder(RootFolder, folder)) continue;
+                    status.text = $"Не удалось создать {RootFolder}/{folder}";
+                    return;
+                }
 
-            Button setupButton = root.Q<Button>("CreateStructure");
-            setupButton.clicked += OnCreateBasicProjectStructure;
+                status.text = "Все папки на месте.";
+            };
         }
 
-        private void OnCreateBasicProjectStructure()
+        private static bool EnsureFolder(string parent, string name)
         {
-            const string rootFolder = "Assets/ProjectResources";
-
-            if (!AssetDatabase.IsValidFolder(rootFolder))
-            {
-                AssetDatabase.CreateFolder("Assets", "ProjectResources");
-            }
-
-            string[] folders =
-            {
-                "Models",
-                "Other",
-                "Resources",
-                "Scenes",
-                "Textures",
-                "UI"
-            };
-
-            // Создаём вложенные папки
-            foreach (string folder in folders)
-            {
-                string folderPath = $"{rootFolder}/{folder}";
-
-                if (!AssetDatabase.IsValidFolder(folderPath))
-                {
-                    AssetDatabase.CreateFolder(rootFolder, folder);
-                }
-            }
-
-            const string philosophyFile =
-                "Assets/EvieEngineNEXT/EENEXT/editor/setup/Special/projectStructurePhilosophy.txt";
-            string absolutePath = Path.GetFullPath(philosophyFile);
-            EditorUtility.OpenWithDefaultApp(absolutePath);
-
-            AssetDatabase.Refresh();
-
-            Debug.Log("Базовая структура проекта создана.");
+            string path = $"{parent}/{name}";
+            if (!AssetDatabase.IsValidFolder(path))
+                AssetDatabase.CreateFolder(parent, name);
+            return AssetDatabase.IsValidFolder(path);
         }
     }
 }

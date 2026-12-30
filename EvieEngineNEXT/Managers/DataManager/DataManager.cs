@@ -1,21 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
 using UnityEngine;
 
 namespace EvieEngineNEXT.Managers
 {
-
-    [Serializable]
-    public class DataWrapper
-    {
-        public string value;
-    }
-
     public class DataManager : MonoBehaviour
     {
-        #region Singleton
-
         public static DataManager Instance { get; private set; }
+
+        private Dictionary<string, object> values = new Dictionary<string, object>();
+        private readonly TypeRegistry types = new TypeRegistry();
+        private static readonly DataContracts Contracts = new DataContracts();
 
         private void Awake()
         {
@@ -29,19 +28,13 @@ namespace EvieEngineNEXT.Managers
             DontDestroyOnLoad(gameObject);
         }
 
-        #endregion
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
 
-        #region Variables
+        public int Count => values.Count;
 
-        private readonly Dictionary<string, object> dataStorage = new();
-
-        #endregion
-
-        #region Data Management
-
-        /// <summary>
-        /// Добавляет или заменяет данные.
-        /// </summary>
         public void SetData<T>(string key, T value)
         {
             if (string.IsNullOrWhiteSpace(key))
@@ -50,220 +43,178 @@ namespace EvieEngineNEXT.Managers
                 return;
             }
 
-            dataStorage[key] = value;
+            values[key] = value;
+            if (value != null) types.Register(value.GetType());
         }
 
-        /// <summary>
-        /// Получает данные.
-        /// </summary>
+        public bool TryGetData<T>(string key, out T result)
+        {
+            result = default;
+            if (key == null || !values.TryGetValue(key, out var value)) return false;
+            if (value == null) return default(T) is null;
+            if (!(value is T typed)) return false;
+            result = typed;
+            return true;
+        }
+
         public T GetData<T>(string key)
         {
-            if (!dataStorage.TryGetValue(key, out object value))
-            {
-                Debug.LogWarning($"[DataManager] Key '{key}' not found.");
-                return default;
-            }
-
-            if (value is T typedValue)
-            {
-                return typedValue;
-            }
-
-            Debug.LogError(
-                $"[DataManager] Type mismatch for key '{key}'. " +
-                $"Stored type: {value.GetType().Name}, Requested type: {typeof(T).Name}"
-            );
-
+            if (TryGetData<T>(key, out var result)) return result;
+            Debug.LogWarning($"[DataManager] Missing key or incompatible type: '{key}' ({typeof(T)}).");
             return default;
         }
 
-        /// <summary>
-        /// Проверяет наличие данных.
-        /// </summary>
-        public bool HasData(string key)
+        public bool HasData(string key) => key != null && values.ContainsKey(key);
+        public bool RemoveData(string key) => key != null && values.Remove(key);
+        public void Clear() => values.Clear();
+
+        // Register trusted root types and polymorphic implementations before a cold import.
+        public void RegisterType<T>() => types.Register(typeof(T));
+
+        private JsonSerializer CreateSerializer() => new JsonSerializer
         {
-            return dataStorage.ContainsKey(key);
-        }
-
-        /// <summary>
-        /// Удаляет данные.
-        /// </summary>
-        public bool RemoveData(string key)
-        {
-            return dataStorage.Remove(key);
-        }
-
-        #endregion
-
-        #region JSON
+            ContractResolver = Contracts,
+            SerializationBinder = types,
+            TypeNameHandling = TypeNameHandling.Auto,
+            PreserveReferencesHandling = PreserveReferencesHandling.Objects,
+            ObjectCreationHandling = ObjectCreationHandling.Replace,
+            DateParseHandling = DateParseHandling.None,
+            MaxDepth = 128
+        };
 
         public string ExportDataToJSON()
         {
             try
             {
-                SerializableData data = new()
+                var serializer = CreateSerializer();
+                var items = new JArray();
+                foreach (var pair in values)
                 {
-                    items = new List<DataItem>()
-                };
-
-                foreach (var pair in dataStorage)
-                {
-                    DataWrapper wrapper = new()
+                    var type = pair.Value?.GetType();
+                    var writer = new JTokenWriter();
+                    serializer.Serialize(writer, pair.Value, type);
+                    items.Add(new JObject
                     {
-                        value = pair.Value?.ToString()
-                    };
-
-                    data.items.Add(new DataItem
-                    {
-                        key = pair.Key,
-                        type = pair.Value
-                            .GetType()
-                            .AssemblyQualifiedName,
-
-                        json = JsonUtility
-                            .ToJson(wrapper)
+                        ["key"] = pair.Key,
+                        ["type"] = type == null ? null : types.Register(type),
+                        ["value"] = writer.Token
                     });
                 }
 
-                return JsonUtility.ToJson(
-                    data,
-                    true
-                );
+                return new JObject { ["version"] = 2, ["items"] = items }.ToString(Formatting.None);
             }
             catch (Exception ex)
             {
-                Debug.LogError(
-                    $"[DataManager] Export error: {ex}"
-                );
-
+                Debug.LogError($"[DataManager] Export failed: {ex.Message}");
                 return null;
             }
         }
 
-        public bool ImportDataFromJSON(
-            string json
-        )
+        public bool ImportDataFromJSON(string json)
         {
+            if (string.IsNullOrWhiteSpace(json)) return false;
             try
             {
-                if (string.IsNullOrWhiteSpace(json))
+                using var reader = new JsonTextReader(new System.IO.StringReader(json))
                 {
-                    return false;
-                }
-
-                SerializableData data =
-                    JsonUtility.FromJson
-                        <SerializableData>(json);
-
-                if (data == null)
+                    DateParseHandling = DateParseHandling.None,
+                    MaxDepth = 128
+                };
+                var root = JObject.Load(reader, new JsonLoadSettings
                 {
-                    return false;
-                }
+                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+                });
+                if (reader.Read() || root["version"]?.Type != JTokenType.Integer ||
+                    (int)root["version"] != 2 || !(root["items"] is JArray items)) return false;
 
-                dataStorage.Clear();
-
-                foreach (var item in data.items)
+                var serializer = CreateSerializer();
+                var next = new Dictionary<string, object>();
+                foreach (var item in items)
                 {
-                    Type type =
-                        Type.GetType(item.type);
+                    if (item["key"]?.Type != JTokenType.String || item["value"] == null) return false;
+                    string key = (string)item["key"];
+                    if (string.IsNullOrWhiteSpace(key) || next.ContainsKey(key)) return false;
 
-                    if (type == null)
+                    if (item["value"].Type == JTokenType.Null)
                     {
+                        if (item["type"]?.Type != JTokenType.Null) return false;
+                        next.Add(key, null);
                         continue;
                     }
 
-                    DataWrapper wrapper =
-                        JsonUtility.FromJson
-                            <DataWrapper>(
-                                item.json
-                            );
-
-                    object value =
-                        ConvertValue(
-                            wrapper.value,
-                            type
-                        );
-
-                    dataStorage[item.key] =
-                        value;
+                    if (item["type"]?.Type != JTokenType.String) return false;
+                    var type = types.BindToType(null, (string)item["type"]);
+                    var value = item["value"].ToObject(type, serializer);
+                    if (value == null || value.GetType() != type) return false;
+                    next.Add(key, value);
                 }
 
+                values = next;
                 return true;
             }
             catch (Exception ex)
             {
-                Debug.LogError(
-                    $"[DataManager] Import error: {ex}"
-                );
-
+                Debug.LogWarning($"[DataManager] Import failed: {ex.Message}");
                 return false;
             }
         }
 
-        private object ConvertValue(
-            string value,
-            Type type
-        )
+        // Never resolve arbitrary CLR names supplied by a JSON document.
+        private sealed class TypeRegistry : ISerializationBinder
         {
-            if (type == typeof(string))
-                return value;
+            private readonly Dictionary<string, Type> known = new Dictionary<string, Type>();
 
-            if (type == typeof(int))
-                return int.Parse(value);
-
-            if (type == typeof(float))
-                return float.Parse(value);
-
-            if (type == typeof(double))
-                return double.Parse(value);
-
-            if (type == typeof(bool))
-                return bool.Parse(value);
-
-            if (type == typeof(long))
-                return long.Parse(value);
-
-            if (type == typeof(short))
-                return short.Parse(value);
-
-            if (type.IsEnum)
-                return Enum.Parse(type, value);
-
-            return JsonUtility.FromJson(
-                value,
-                type
-            );
-        }
-
-        #endregion
-
-        #region Save Classes
-
-        [Serializable]
-        private class SerializableData
-        {
-            public List<DataItem> items;
-        }
-
-        [Serializable]
-        private class DataItem
-        {
-            public string key;
-            public string type;
-            public string json;
-        }
-
-        [Serializable]
-        private class Wrapper
-        {
-            public object value;
-
-            public Wrapper(object value)
+            public TypeRegistry()
             {
-                this.value = value;
+                foreach (var type in new[] {
+                    typeof(string), typeof(bool), typeof(char), typeof(byte), typeof(sbyte),
+                    typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long),
+                    typeof(ulong), typeof(float), typeof(double), typeof(decimal), typeof(Guid),
+                    typeof(DateTime), typeof(DateTimeOffset), typeof(TimeSpan), typeof(byte[]),
+                    typeof(Vector2), typeof(Vector3), typeof(Vector4), typeof(Quaternion), typeof(Color)
+                }) Register(type);
+            }
+
+            public string Register(Type type)
+            {
+                string name = type.FullName + ", " + type.Assembly.GetName().Name;
+                known[name] = type;
+                return name;
+            }
+
+            public void BindToName(Type type, out string assemblyName, out string typeName)
+            {
+                Register(type);
+                assemblyName = type.Assembly.GetName().Name;
+                typeName = type.FullName;
+            }
+
+            public Type BindToType(string assemblyName, string typeName)
+            {
+                string name = assemblyName == null ? typeName : typeName + ", " + assemblyName;
+                if (known.TryGetValue(name, out var type)) return type;
+                throw new JsonSerializationException($"Unregistered type: {name}");
             }
         }
 
-        #endregion
+        private sealed class DataContracts : DefaultContractResolver
+        {
+            protected override JsonContract CreateContract(Type type)
+            {
+                if (typeof(UnityEngine.Object).IsAssignableFrom(type) ||
+                    typeof(Delegate).IsAssignableFrom(type) || typeof(MemberInfo).IsAssignableFrom(type))
+                    throw new JsonSerializationException($"Store an ID instead of {type}.");
+                return base.CreateContract(type);
+            }
+
+            protected override List<MemberInfo> GetSerializableMembers(Type type)
+            {
+                // Computed Unity properties such as Vector3.normalized recurse indefinitely.
+                if (type == typeof(Vector2) || type == typeof(Vector3) || type == typeof(Vector4) ||
+                    type == typeof(Quaternion) || type == typeof(Color))
+                    return new List<MemberInfo>(type.GetFields(BindingFlags.Instance | BindingFlags.Public));
+                return base.GetSerializableMembers(type);
+            }
+        }
     }
 }

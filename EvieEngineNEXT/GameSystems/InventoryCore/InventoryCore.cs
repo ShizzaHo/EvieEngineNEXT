@@ -5,6 +5,9 @@ using System.Linq;
 using System.Text;
 using UnityEngine;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
+using System.Collections.Generic;
 
 namespace EvieEngineNEXT.GameSystems.InventoryCore
 {
@@ -38,7 +41,8 @@ namespace EvieEngineNEXT.GameSystems.InventoryCore
 
         public InventorySlot GetItemFromID(string id)
         {
-            return slots.FirstOrDefault(slot =>
+            if (string.IsNullOrWhiteSpace(id)) return null;
+            return slots?.FirstOrDefault(slot =>
                 slot != null &&
                 slot.itemID == id);
         }
@@ -54,22 +58,20 @@ namespace EvieEngineNEXT.GameSystems.InventoryCore
 
         public InventorySlot AddItemFromID(string id, int count)
         {
-            if (count <= 0)
-            {
-                Debug.LogWarning("Количество предметов должно быть больше 0.");
-                return null;
-            }
-
-            InventorySlot slot = GetItemFromID(id);
-
+            if (slots == null || string.IsNullOrWhiteSpace(id) || count <= 0) return null;
+            var slot = GetItemFromID(id);
             if (slot != null)
             {
+                if (slot.count < 0 || slot.count > int.MaxValue - count) return null;
                 slot.count += count;
                 return slot;
             }
 
-            Debug.LogWarning($"Предмет с ID '{id}' не найден в инвентаре.");
-            return null;
+            int index = Array.FindIndex(slots, s => s == null ||
+                (string.IsNullOrWhiteSpace(s.itemID) && s.count == 0));
+            if (index < 0) return null;
+
+            return slots[index] = new InventorySlot { itemID = id, count = count };
         }
 
         #endregion
@@ -88,7 +90,7 @@ namespace EvieEngineNEXT.GameSystems.InventoryCore
             if (slot == null)
                 return false;
 
-            return slot.count >= count;
+            return count > 0 && slot.count >= count;
         }
 
         #endregion
@@ -157,32 +159,63 @@ namespace EvieEngineNEXT.GameSystems.InventoryCore
             return JsonConvert.SerializeObject(data, settings);
         }
 
+        // Only accept slot types used by this project, including legacy $type saves.
+        private sealed class SlotBinder : ISerializationBinder
+        {
+            public Type BindToType(string assemblyName, string typeName)
+            {
+                if (typeName == typeof(InventorySlot).FullName) return typeof(InventorySlot);
+                if (typeName == typeof(InventorySlotTest).FullName) return typeof(InventorySlotTest);
+                throw new JsonSerializationException("Unknown inventory slot type.");
+            }
+
+            public void BindToName(Type type, out string assemblyName, out string typeName)
+            {
+                assemblyName = type.Assembly.GetName().Name;
+                typeName = type.FullName;
+            }
+        }
+
         public void ImportFromJson(string json)
         {
-            if (string.IsNullOrEmpty(json))
+            if (string.IsNullOrWhiteSpace(json)) return;
+            try
             {
-                Debug.LogWarning("JSON пуст.");
-                return;
+                var root = JObject.Parse(json, new JsonLoadSettings
+                {
+                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+                });
+                if (!(root["slots"] is JArray rows) || (rows.Count == 0 && slots?.Length > 0))
+                    throw new JsonSerializationException("Missing or empty slots.");
+
+                var serializer = JsonSerializer.Create(new JsonSerializerSettings
+                {
+                    TypeNameHandling = TypeNameHandling.Auto,
+                    SerializationBinder = new SlotBinder(),
+                    MissingMemberHandling = MissingMemberHandling.Error
+                });
+                var next = new InventorySlot[rows.Count];
+                var seen = new HashSet<string>();
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    var row = rows[i];
+                    if (row.Type == JTokenType.Null) continue;
+                    if (!(row is JObject obj) || obj["count"]?.Type != JTokenType.Integer ||
+                        !(obj["itemID"]?.Type is JTokenType.String or JTokenType.Null))
+                        throw new JsonSerializationException($"Invalid slot {i}.");
+
+                    var slot = obj.ToObject<InventorySlot>(serializer);
+                    if (slot == null || slot.count < 0 ||
+                        (string.IsNullOrWhiteSpace(slot.itemID) ? slot.count != 0 : !seen.Add(slot.itemID)))
+                        throw new JsonSerializationException($"Invalid item or duplicate ID at slot {i}.");
+                    next[i] = slot;
+                }
+                slots = next;
             }
-
-            JsonSerializerSettings settings = new()
+            catch (Exception ex) when (ex is JsonException || ex is OverflowException || ex is FormatException || ex is ArgumentException)
             {
-                TypeNameHandling = TypeNameHandling.Auto
-            };
-
-            InventorySaveData data =
-                JsonConvert.DeserializeObject<InventorySaveData>(
-                    json,
-                    settings
-                );
-
-            if (data == null)
-            {
-                Debug.LogError("Не удалось загрузить инвентарь.");
-                return;
+                Debug.LogWarning($"Inventory import rejected: {ex.Message}");
             }
-
-            slots = data.slots;
         }
 
         #endregion
